@@ -96,7 +96,8 @@ test.describe('settings', () => {
       expect(await walletApp.waitForText('Langue')).toBe(true);
       await walletApp.tapBack();
       expect(await walletApp.waitForText('Paramètres')).toBe(true);
-      expect(await walletApp.isShown(text('Français'))).toBe(true);
+      // The list redraws in the new language after the title.
+      expect(await walletApp.isShownWithin(text('Français'))).toBe(true);
     });
 
     await test.step('restart and unlock: still French', async () => {
@@ -117,7 +118,7 @@ test.describe('settings', () => {
       await walletApp.tapLabel('Inglês');
       await walletApp.tapBack();
       expect(await walletApp.waitForText('App settings')).toBe(true);
-      expect(await walletApp.isShown(text('English'))).toBe(true);
+      expect(await walletApp.isShownWithin(text('English'))).toBe(true);
     });
   });
 

@@ -181,6 +181,23 @@ jobs:
           bash scripts/e2e-wait-backend.sh
           docker compose -f ../docker-compose.yml --profile keycloak ps
 
+      # The emulator action downloads the emulator and the system image itself, without retries; a
+      # broken download ("Premature EOF") fails the job. Installed here with retries, the action
+      # finds them up to date.
+      - name: Install the Android emulator and system image
+        working-directory: .
+        run: |
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          image="system-images;android-${EMULATOR_API_LEVEL};${EMULATOR_TARGET};${EMULATOR_ARCH}"
+          for attempt in 1 2 3; do
+            if yes | "$sdkmanager" --install emulator platform-tools "platforms;android-${EMULATOR_API_LEVEL}" "$image" > /dev/null; then
+              break
+            fi
+            [ "$attempt" = 3 ] && exit 1
+            echo "sdkmanager failed, try $attempt of 3"
+            sleep 20
+          done
+
       - name: Enable KVM
         working-directory: .
         run: |
