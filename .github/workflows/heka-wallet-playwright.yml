@@ -64,18 +64,25 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
-      # The build script computes the APK's version code from VERSION (app/versionUtils.js) and fails
-      # without it. The app's package.json version is enough for the tests.
-      - name: Get the app version
-        run: echo "VERSION=$(node -p "require('./app/package.json').version")" >> "$GITHUB_ENV"
-
-      # Debug build with the JS bundle inside, so the test jobs need no Metro. .env.example is the
-      # configuration the tests are written for (external auth off, the public Paradym mediator).
-      - name: Build debug APK with the JS bundle
+      # A production JS bundle (--dev false) inside a debug APK, so the test jobs need no Metro. A
+      # development bundle (the repository's bundle:android:debug script) crashes without Metro:
+      # "Cannot create devtools websocket connections in embedded environments".
+      - name: Bundle the JS
+        working-directory: ./heka-wallet/app
         env:
           ENVFILE: .env.example
-          ORG_GRADLE_PROJECT_reactNativeArchitectures: ${{ env.EMULATOR_ARCH }}
-        run: yarn bundle-app:android:debug
+        run: >-
+          npx react-native bundle --platform android --dev false --entry-file index.js
+          --bundle-output android/app/src/main/assets/index.android.bundle
+          --assets-dest android/app/src/main/res
+
+      # .env.example is the configuration the tests are written for (external auth off, the public
+      # Paradym mediator).
+      - name: Build the debug APK
+        working-directory: ./heka-wallet/app/android
+        env:
+          ENVFILE: .env.example
+        run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=${{ env.EMULATOR_ARCH }}
 
       - name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -134,6 +141,7 @@ jobs:
 
       # Builds and starts in the background while the next steps run; "Wait for the backend" checks
       # it is up. compose-up.exit records the exit status, so a failed build fails the wait at once.
+      # Up to 3 tries: the Keycloak theme build downloads from Maven Central, which sometimes fails.
       - name: Start the backend (Postgres, Keycloak, identity-service)
         if: matrix.backend
         working-directory: .
@@ -141,8 +149,14 @@ jobs:
           cp .env.example .env
           mkdir -p heka-wallet/e2e-output
           nohup bash -c '
-            docker compose --profile keycloak up -d --build postgres keycloak heka-identity-service
-            echo $? > heka-wallet/e2e-output/compose-up.exit
+            for attempt in 1 2 3; do
+              echo "docker compose up, try $attempt"
+              docker compose --profile keycloak up -d --build postgres keycloak heka-identity-service
+              status=$?
+              [ "$status" = 0 ] && break
+              sleep 20
+            done
+            echo $status > heka-wallet/e2e-output/compose-up.exit
           ' > heka-wallet/e2e-output/compose-up.log 2>&1 &
 
       - name: Download the APK
@@ -231,6 +245,7 @@ jobs:
           path: |
             test-mobile/playwright-report/
             test-mobile/test-results/
+            test-mobile/ci-logs/
             heka-wallet/e2e-output/
           if-no-files-found: ignore
 
