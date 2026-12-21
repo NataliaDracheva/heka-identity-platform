@@ -64,6 +64,11 @@ jobs:
       - name: Install dependencies
         run: yarn install --immutable
 
+      # The build script computes the APK's version code from VERSION (app/versionUtils.js) and fails
+      # without it. The app's package.json version is enough for the tests.
+      - name: Get the app version
+        run: echo "VERSION=$(node -p "require('./app/package.json').version")" >> "$GITHUB_ENV"
+
       # Debug build with the JS bundle inside, so the test jobs need no Metro. .env.example is the
       # configuration the tests are written for (external auth off, the public Paradym mediator).
       - name: Build debug APK with the JS bundle
