@@ -39,6 +39,8 @@ export const NO_NOTIFICATIONS = "You don't have notifications";
 const HIDDEN_VALUE = '••••••••••';
 // The greeting pages: 4 on the current build, with room for more.
 const MAX_GREETING_PAGES = 6;
+// Wait on Android's "<app> isn't responding" dialog.
+const ANR_WAIT = 'id=android:id/aerr_wait';
 // Time for a page or screen change to finish before the next lookup.
 const PAGE_TRANSITION_MS = 1_000;
 
@@ -71,7 +73,7 @@ export class WalletApp {
 
   /** Taps Next on every greeting page; returns how many pages there were. */
   async clickThroughGreeting(): Promise<number> {
-    await this.driver.$(id('OnboardingNext')).waitForDisplayed({ timeout: APP_START_TIMEOUT });
+    await this.waitPastSystemDialogs(id('OnboardingNext'), APP_START_TIMEOUT);
     let pages = 0;
     // Each page renders its own Next button, so it is looked up again on every page.
     while ((await this.isShown(id('OnboardingNext'))) && pages < MAX_GREETING_PAGES) {
@@ -112,7 +114,7 @@ export class WalletApp {
 
   /** Waits for a PIN keypad: the unlock screen after a restart, or a PIN create/change step. */
   async waitForPinPad(timeout = APP_START_TIMEOUT): Promise<void> {
-    await this.driver.$(id('PinKey0')).waitForDisplayed({ timeout });
+    await this.waitPastSystemDialogs(id('PinKey0'), timeout);
   }
 
   /** Waits for an element with this text (e.g. an alert's title) and tells whether it appeared. */
@@ -148,7 +150,7 @@ export class WalletApp {
   }
 
   async waitForHome(): Promise<void> {
-    await this.driver.$(id('TabCredentials')).waitForDisplayed({ timeout: HOME_TIMEOUT });
+    await this.waitPastSystemDialogs(id('TabCredentials'), HOME_TIMEOUT);
   }
 
   /** A fresh wallet through onboarding to Home: greeting, terms, PIN, no biometrics. */
@@ -453,6 +455,27 @@ export class WalletApp {
     await this.driver.pause(PAGE_TRANSITION_MS);
 
     return this.isShown(`~${label}`);
+  }
+
+  /**
+   * Waits for the element during the long waits (app start, Home, the PIN keypad), tapping Wait on
+   * an Android "<app> isn't responding" dialog if one covers the screen. Slow emulators, as on CI,
+   * show one for the system launcher right after boot.
+   */
+  private async waitPastSystemDialogs(selector: string, timeout: number): Promise<void> {
+    await this.driver.waitUntil(
+      async () => {
+        if (await this.isShown(selector)) {
+          return true;
+        }
+        if (await this.isShown(ANR_WAIT)) {
+          await this.driver.$(ANR_WAIT).click().catch(() => undefined);
+        }
+
+        return false;
+      },
+      { timeout, interval: 1_000, timeoutMsg: `${selector} still not displayed after ${timeout}ms` },
+    );
   }
 
   private async tap(selector: string, timeout = STEP_TIMEOUT): Promise<void> {

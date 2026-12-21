@@ -13,6 +13,11 @@ mkdir -p ci-logs
 echo "Installing $apk"
 adb install -r -g "$apk"
 
+# No "<app> isn't responding" or crash dialogs over the wallet: the slow CI emulator shows them for
+# the system launcher after boot. The tests also tap Wait if one still appears.
+adb shell settings put global hide_error_dialogs 1
+adb shell settings put secure anr_show_background 0
+
 # The device log, to see whether the wallet crashed or hung (e.g. a start that never shows a screen).
 adb logcat -c
 adb logcat -v time > ci-logs/logcat.txt 2>&1 &
