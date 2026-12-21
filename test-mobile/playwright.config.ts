@@ -25,6 +25,18 @@ export default defineConfig<MobileOptions>({
     ['list'],
     ['html', { open: 'never', outputFolder: resolve(__dirname, 'playwright-report') }],
     ['junit', { outputFile: resolve(__dirname, 'test-results/junit_result.xml') }],
+    // On CI each spec file runs in its own job; the report job merges their blob reports.
+    ...(process.env.CI
+      ? [
+          [
+            'blob',
+            {
+              outputDir: resolve(__dirname, 'blob-report'),
+              fileName: `report-${process.env.CI_SPEC ?? 'all'}.zip`,
+            },
+          ] as const,
+        ]
+      : []),
   ],
   use: {
     trace: 'off',
