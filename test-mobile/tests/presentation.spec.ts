@@ -9,7 +9,7 @@ import {
   VerificationSession,
 } from '../api/identity-service';
 import { text, WalletApp } from '../app/wallet-app';
-import { expect, mobileTest as test } from '../fixtures/mobile-fixture';
+import { expect, mobileTest as test, prepareWallet } from '../fixtures/mobile-fixture';
 
 /*
  * Presentation requests (OpenID4VP): sharing with a verifier, selective disclosure, a choice between
@@ -77,9 +77,11 @@ test.describe('presentation', () => {
   test.describe.configure({ mode: 'serial' });
 
   test.beforeAll(async ({ walletApp, identityService, pin }) => {
-    await walletApp.onboard(pin);
-    await issue(walletApp, identityService, selective(PLAYWRIGHT_SD_JWT, ADA));
-    await issue(walletApp, identityService, selective(PLAYWRIGHT_SD_JWT, GRACE));
+    await prepareWallet(walletApp, async () => {
+      await walletApp.onboard(pin);
+      await issue(walletApp, identityService, selective(PLAYWRIGHT_SD_JWT, ADA));
+      await issue(walletApp, identityService, selective(PLAYWRIGHT_SD_JWT, GRACE));
+    });
   });
 
   test('an SD-JWT credential is presented to a verifier', async ({ walletApp, identityService }) => {

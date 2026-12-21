@@ -1,5 +1,5 @@
 import { id, text, textContaining } from '../app/wallet-app';
-import { expect, mobileTest as test } from '../fixtures/mobile-fixture';
+import { expect, mobileTest as test, prepareWallet } from '../fixtures/mobile-fixture';
 
 /*
  * The Settings tab and the app information it shows. Change PIN is in onboarding-pin.spec.ts.
@@ -18,7 +18,9 @@ test.describe('settings', () => {
   test.describe.configure({ mode: 'serial' });
 
   test.beforeAll(async ({ walletApp, pin }) => {
-    await walletApp.onboard(pin);
+    await prepareWallet(walletApp, async () => {
+      await walletApp.onboard(pin);
+    });
   });
 
   test.beforeEach(async ({ walletApp }) => {
@@ -131,7 +133,7 @@ test.describe('settings', () => {
     await test.step(`Introduction: ${INTRODUCTION_PAGES} pages, Done returns to Settings`, async () => {
       await walletApp.tapLabel('Introduction');
       for (let page = 1; page < INTRODUCTION_PAGES; page++) {
-        await walletApp.tapLabel('Next');
+        await walletApp.nextPage();
       }
       await walletApp.tapLabel('Done');
       expect(await walletApp.isShownWithin(text('App settings'))).toBe(true);

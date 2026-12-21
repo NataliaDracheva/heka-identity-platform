@@ -5,7 +5,7 @@ import {
   W3cCredentialType,
 } from '../api/identity-service';
 import { text, WalletApp } from '../app/wallet-app';
-import { expect, mobileTest as test } from '../fixtures/mobile-fixture';
+import { expect, mobileTest as test, prepareWallet } from '../fixtures/mobile-fixture';
 
 /*
  * Credential offers (OpenID4VCI): accept, decline, offers by reference and by value, reused and
@@ -56,7 +56,9 @@ test.describe('issuance', () => {
   let acceptedOfferLink: string;
 
   test.beforeAll(async ({ walletApp, pin }) => {
-    await walletApp.onboard(pin);
+    await prepareWallet(walletApp, async () => {
+      await walletApp.onboard(pin);
+    });
   });
 
   test('an offer from an issuer that cannot be reached shows a network error', async ({

@@ -1,6 +1,6 @@
 import { CredentialType, IdentityService, PLAYWRIGHT_SD_JWT, SECOND_SD_JWT } from '../api/identity-service';
 import { text, WalletApp } from '../app/wallet-app';
-import { expect, mobileTest as test } from '../fixtures/mobile-fixture';
+import { expect, mobileTest as test, prepareWallet } from '../fixtures/mobile-fixture';
 
 /*
  * Credentials on Home, the All credentials list, Credential Details and removing a credential.
@@ -36,8 +36,10 @@ test.describe('credentials', () => {
   test.describe.configure({ mode: 'serial' });
 
   test.beforeAll(async ({ walletApp, identityService, pin }) => {
-    await walletApp.onboard(pin);
-    await issueCredential(walletApp, identityService, PLAYWRIGHT_SD_JWT, DETAILS_CLAIMS);
+    await prepareWallet(walletApp, async () => {
+      await walletApp.onboard(pin);
+      await issueCredential(walletApp, identityService, PLAYWRIGHT_SD_JWT, DETAILS_CLAIMS);
+    });
   });
 
   test('Credential Details hides the claim values until they are shown', async ({ walletApp }) => {

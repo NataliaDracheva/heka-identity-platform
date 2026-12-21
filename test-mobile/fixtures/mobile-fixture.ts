@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { promisify } from 'node:util';
-import { test } from '@playwright/test';
+import { test, TestInfo } from '@playwright/test';
 import { remote } from 'webdriverio';
 import { IdentityService } from '../api/identity-service';
 import { WalletApp } from '../app/wallet-app';
@@ -144,20 +144,35 @@ export const mobileTest = test.extend<{ failureArtifacts: void }, MobileOptions 
       if (testInfo.status === testInfo.expectedStatus) {
         return;
       }
-      const screenshot = await walletApp.screenshot().catch(() => undefined);
-      if (screenshot) {
-        await testInfo.attach('wallet-screen.png', { body: screenshot, contentType: 'image/png' });
-      }
-      const pageSource = await walletApp.pageSource().catch(() => undefined);
-      if (pageSource) {
-        await testInfo.attach('wallet-page-source.xml', {
-          body: pageSource,
-          contentType: 'application/xml',
-        });
-      }
+      await attachWalletState(walletApp, testInfo);
     },
     { auto: true },
   ],
 });
+
+/** Attaches the wallet's current screen and its element tree (UiAutomator XML) to the report. */
+async function attachWalletState(walletApp: WalletApp, testInfo: TestInfo): Promise<void> {
+  const screenshot = await walletApp.screenshot().catch(() => undefined);
+  if (screenshot) {
+    await testInfo.attach('wallet-screen.png', { body: screenshot, contentType: 'image/png' });
+  }
+  const pageSource = await walletApp.pageSource().catch(() => undefined);
+  if (pageSource) {
+    await testInfo.attach('wallet-page-source.xml', { body: pageSource, contentType: 'application/xml' });
+  }
+}
+
+/**
+ * Runs a file's shared setup (its beforeAll). A failing beforeAll gets no failureArtifacts, so this
+ * attaches the wallet's screen itself before it rethrows.
+ */
+export async function prepareWallet(walletApp: WalletApp, setup: () => Promise<void>): Promise<void> {
+  try {
+    await setup();
+  } catch (error) {
+    await attachWalletState(walletApp, test.info());
+    throw error;
+  }
+}
 
 export { expect } from '@playwright/test';

@@ -13,10 +13,15 @@ mkdir -p ci-logs
 echo "Installing $apk"
 adb install -r -g "$apk"
 
+# The device log, to see whether the wallet crashed or hung (e.g. a start that never shows a screen).
+adb logcat -c
+adb logcat -v time > ci-logs/logcat.txt 2>&1 &
+logcat_pid=$!
+
 echo 'Starting Appium'
 appium --port 4723 --log-level info --log ci-logs/appium.log > /dev/null 2>&1 &
 appium_pid=$!
-trap 'kill "$appium_pid" 2>/dev/null || true' EXIT
+trap 'kill "$appium_pid" "$logcat_pid" 2>/dev/null || true' EXIT
 for _ in $(seq 1 30); do
   curl -sf -o /dev/null http://127.0.0.1:4723/status && break
   sleep 2

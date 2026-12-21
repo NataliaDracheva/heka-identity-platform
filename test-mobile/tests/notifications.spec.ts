@@ -1,5 +1,5 @@
 import { NO_NOTIFICATIONS, text, textContaining } from '../app/wallet-app';
-import { expect, mobileTest as test } from '../fixtures/mobile-fixture';
+import { expect, mobileTest as test, prepareWallet } from '../fixtures/mobile-fixture';
 
 /*
  * Home's Notifications area. It lists DIDComm items only: credential offers, proof requests,
@@ -30,11 +30,13 @@ test.describe('notifications', () => {
   let dismissedProofIds: string[] = [];
 
   test.beforeAll(async ({ walletApp, identityService, pin }) => {
-    await walletApp.onboard(pin);
-    const invitation = await identityService.createDidCommInvitation(VERIFIER_LABEL);
-    await walletApp.openLink(invitation.link);
-    connectionId = await identityService.waitForConnection(invitation);
-    await walletApp.waitForHome();
+    await prepareWallet(walletApp, async () => {
+      await walletApp.onboard(pin);
+      const invitation = await identityService.createDidCommInvitation(VERIFIER_LABEL);
+      await walletApp.openLink(invitation.link);
+      connectionId = await identityService.waitForConnection(invitation);
+      await walletApp.waitForHome();
+    });
   });
 
   test('a connected wallet has no notifications, only the connection in its chat', async ({

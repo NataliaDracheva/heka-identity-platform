@@ -409,6 +409,13 @@ export class WalletApp {
     await this.tapText('Save');
   }
 
+  /** Taps Next on a paged screen (e.g. Introduction) and waits until the next page has settled. */
+  async nextPage(): Promise<void> {
+    await this.tapLabel('Next');
+    // A tap while the page still slides is lost (seen on the slower CI emulator).
+    await this.driver.pause(PAGE_TRANSITION_MS);
+  }
+
   /** Presses Android's Back key. */
   async pressSystemBack(): Promise<void> {
     await this.driver.back();
