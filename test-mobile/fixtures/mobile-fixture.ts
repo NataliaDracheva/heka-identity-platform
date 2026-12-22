@@ -50,8 +50,8 @@ interface WorkerFixtures {
 
 /**
  * The Appium session, the backend client and the options live for the whole worker: a test file
- * prepares its wallet once, in beforeAll, and its tests continue from there (see README in
- * tests/). Each fixture starts only when something uses it.
+ * prepares its wallet once, in beforeAll, and its tests continue from there. Each fixture starts
+ * only when something uses it.
  */
 export const mobileTest = test.extend<{ failureArtifacts: void }, MobileOptions & WorkerFixtures>({
   platform: ['android', { option: true, scope: 'worker' }],
