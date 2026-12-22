@@ -21,7 +21,8 @@ const CARD_TITLE = PLAYWRIGHT_SD_JWT.vct.replace(/^https?:\/\//, '');
 const DISCLOSURE = 'Allow camera use';
 const INVALID_QR_CODE = 'Invalid QR code. Please try again.';
 const NOT_A_LINK = 'just a text, not an invitation';
-const SCAN_TIMEOUT = 60_000;
+// Reading the code takes 5 s with a graphics card, but up to 30 s with CI's software graphics.
+const SCAN_TIMEOUT = 120_000;
 
 test.describe('scan', () => {
   test.describe.configure({ mode: 'serial' });
@@ -119,7 +120,7 @@ test.describe('scan', () => {
       const link = await identityService.createSdJwtOffer(PLAYWRIGHT_SD_JWT, CLAIMS);
       await walletApp.putQrCodeOnTable(link);
       await walletApp.tapId('TabScan');
-      await walletApp.acceptCredentialOffer();
+      await walletApp.acceptCredentialOffer(SCAN_TIMEOUT);
       await walletApp.waitForHome();
       expect(await walletApp.isCredentialShown(CARD_TITLE)).toBe(true);
     });
@@ -133,6 +134,7 @@ test.describe('scan', () => {
       ]);
       await walletApp.putQrCodeOnTable(request.link);
       await walletApp.tapId('TabScan');
+      await walletApp.waitForPresentationRequest(SCAN_TIMEOUT);
       await walletApp.sharePresentation();
       const session = await identityService.waitForVerificationResult(request.sessionId);
       expect(session.state, session.errorMessage).toBe('ResponseVerified');

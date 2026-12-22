@@ -191,10 +191,8 @@ export class WalletApp {
   }
 
   /** Waits for the Credential Offer screen and accepts the offer; returns when it is stored. */
-  async acceptCredentialOffer(): Promise<void> {
-    await this.driver
-      .$(id('AcceptCredentialOffer'))
-      .waitForExist({ timeout: OFFER_TIMEOUT });
+  async acceptCredentialOffer(timeout = OFFER_TIMEOUT): Promise<void> {
+    await this.driver.$(id('AcceptCredentialOffer')).waitForExist({ timeout });
     // Accept is below the credential's details, which may need scrolling on a small screen.
     const accept = (await this.isShown(id('AcceptCredentialOffer')))
       ? id('AcceptCredentialOffer')
@@ -232,8 +230,8 @@ export class WalletApp {
   }
 
   /** Waits for the Proof Request screen; its title has no test ID, so it is found by its text. */
-  async waitForPresentationRequest(): Promise<void> {
-    await this.driver.$(text('Proof Request')).waitForDisplayed({ timeout: PRESENTATION_TIMEOUT });
+  async waitForPresentationRequest(timeout = PRESENTATION_TIMEOUT): Promise<void> {
+    await this.driver.$(text('Proof Request')).waitForDisplayed({ timeout });
   }
 
   /** Whether the Proof Request screen offers Share (it does only for a request it can satisfy). */
