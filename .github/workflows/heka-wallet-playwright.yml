@@ -78,11 +78,16 @@ jobs:
 
       # .env.example is the configuration the tests are written for (external auth off, the public
       # Paradym mediator).
+      # VisionCamera_enableCodeScanner puts the QR scanner into the APK. Without it the wallet gets the
+      # scanner from Google Play, which the emulator image does not have, and no QR code is ever read.
       - name: Build the debug APK
         working-directory: ./heka-wallet/app/android
         env:
           ENVFILE: .env.example
-        run: ./gradlew assembleDebug --no-daemon -PreactNativeArchitectures=${{ env.EMULATOR_ARCH }}
+        run: >-
+          ./gradlew assembleDebug --no-daemon
+          -PreactNativeArchitectures=${{ env.EMULATOR_ARCH }}
+          -PVisionCamera_enableCodeScanner=true
 
       - name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -113,6 +118,18 @@ jobs:
             backend: true
           - spec: notifications
             backend: true
+          - spec: chats
+            backend: true
+          - spec: links
+            backend: true
+          - spec: auto-lock
+            backend: false
+          - spec: biometrics
+            backend: false
+          # Scans QR codes: the emulator's camera shows its 3D room instead of nothing.
+          - spec: scan
+            backend: true
+            camera: virtualscene
     defaults:
       run:
         working-directory: ./test-mobile
@@ -242,7 +259,7 @@ jobs:
           profile: pixel_6
           disk-size: 6000M
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ matrix.camera || 'none' }}
           disable-animations: true
           working-directory: ./test-mobile
           script: bash scripts/ci-run.sh ${{ matrix.spec }} ${{ runner.temp }}/apk/app-debug.apk

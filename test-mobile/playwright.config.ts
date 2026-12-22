@@ -52,6 +52,9 @@ export default defineConfig<MobileOptions>({
         appId: process.env.WALLET_APP_ID ?? 'com.heka.wallet',
         pin: process.env.WALLET_PIN ?? '482916',
         adbPath: resolve(process.env.ANDROID_HOME ?? '', 'platform-tools', 'adb'),
+        // With the emulator on Windows and Playwright in WSL, set it to the Windows path, e.g.
+        // C:\Users\<user>\AppData\Local\Android\Sdk
+        emulatorSdkRoot: process.env.EMULATOR_SDK_ROOT ?? process.env.ANDROID_HOME ?? '',
         // The local backend of the root docker-compose.yml. The client is the dev realm's
         // heka-e2e (heka-sso-service/keycloak/README.md): its data lands in the
         // Organization_heka-e2e tenant. The default secret is the committed dev-only one.

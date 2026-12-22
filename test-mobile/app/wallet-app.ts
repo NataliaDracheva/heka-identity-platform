@@ -1,3 +1,6 @@
+import { toBuffer } from 'qrcode';
+import type { Device } from './device';
+
 /**
  * The Heka Wallet app on the device, driven through an Appium session (UiAutomator2).
  *
@@ -41,6 +44,22 @@ const HIDDEN_VALUE = '••••••••••';
 const MAX_GREETING_PAGES = 6;
 // Wait on Android's "<app> isn't responding" dialog.
 const ANR_WAIT = 'id=android:id/aerr_wait';
+// A chat's elements; its menu and Send have no Bifold test IDs.
+const CHAT_MENU = '~ConnectionMenu';
+const MESSAGE_INPUT = 'android=new UiSelector().className("android.widget.EditText")';
+const SEND_MESSAGE = '~send';
+const ANDROID_KEYCODE_HOME = 3;
+// Android's fingerprint settings show their buttons in capitals.
+const CONSENT_MORE = 'android=new UiSelector().textMatches("(?i)more")';
+const CONSENT_AGREE = 'android=new UiSelector().textMatches("(?i)i agree")';
+const MAX_ENROLMENT_TOUCHES = 10;
+const permissionButton = (name: string): string =>
+  `id=com.android.permissioncontroller:id/permission_${name}_button`;
+const PERMISSION_ANSWERS = {
+  'while using the app': permissionButton('allow_foreground_only'),
+  'only this time': permissionButton('allow_one_time'),
+  "don't allow": permissionButton('deny'),
+};
 // Time for a page or screen change to finish before the next lookup.
 const PAGE_TRANSITION_MS = 1_000;
 
@@ -402,6 +421,15 @@ export class WalletApp {
 
   /** On Name your wallet: replaces the name and taps Save. */
   async setWalletName(name: string): Promise<void> {
+    await this.saveName(name);
+  }
+
+  /** On Edit contact name: replaces the name and taps Save. */
+  async setContactName(name: string): Promise<void> {
+    await this.saveName(name);
+  }
+
+  private async saveName(name: string): Promise<void> {
     const input = this.driver.$(id('NameInput'));
     await input.waitForDisplayed({ timeout: STEP_TIMEOUT });
     await input.clearValue();
@@ -421,6 +449,104 @@ export class WalletApp {
   /** Presses Android's Back key. */
   async pressSystemBack(): Promise<void> {
     await this.driver.back();
+  }
+
+  /** Stops the wallet, as swiping it away does; its data is kept. */
+  async close(): Promise<void> {
+    await this.driver.execute('mobile: terminateApp', { appId: this.appId });
+  }
+
+  /** Sends the wallet to the background (Android's Home key); it keeps running. */
+  async sendToBackground(): Promise<void> {
+    await this.driver.execute('mobile: pressKey', { keycode: ANDROID_KEYCODE_HOME });
+  }
+
+  /** Brings the running wallet back to the foreground. */
+  async bringToForeground(): Promise<void> {
+    await this.driver.execute('mobile: activateApp', { appId: this.appId });
+  }
+
+  /** The package of the app on screen, e.g. to see that Android's settings opened. */
+  async currentPackage(): Promise<string> {
+    return this.driver.execute('mobile: getCurrentPackage', {});
+  }
+
+  /** Answers Android's own permission dialog. */
+  async answerPermission(answer: keyof typeof PERMISSION_ANSWERS): Promise<void> {
+    await this.tap(PERMISSION_ANSWERS[answer]);
+  }
+
+  /**
+   * Adds a fingerprint in Android's settings; the phone must have this screen lock PIN. The wallet
+   * is not involved, but the Appium session is needed to walk through the settings screens.
+   */
+  async enrollFingerprint(device: Device, screenLockPin: string, finger: number): Promise<void> {
+    await device.openFingerprintEnrolment();
+    await this.driver.$(text('Re-enter your PIN')).waitForDisplayed({ timeout: STEP_TIMEOUT });
+    await device.typeAndEnter(screenLockPin);
+    // The consent text is longer than the screen: its button is More until the end.
+    await this.driver.$(text('Set up Pixel Imprint')).waitForDisplayed({ timeout: STEP_TIMEOUT });
+    while (!(await this.isShownWithin(CONSENT_AGREE, 2_000))) {
+      await this.tap(CONSENT_MORE);
+    }
+    await this.tap(CONSENT_AGREE);
+    await this.driver.$(text('Touch the sensor')).waitForDisplayed({ timeout: STEP_TIMEOUT });
+    for (let touch = 0; touch < MAX_ENROLMENT_TOUCHES; touch++) {
+      await device.touchFingerprintSensor(finger);
+      if (await this.isShownWithin(text('Fingerprint added'), 2_000)) {
+        return;
+      }
+    }
+    throw new Error(`Android did not add the fingerprint after ${MAX_ENROLMENT_TOUCHES} touches`);
+  }
+
+  /** Puts a QR code with this content on the table in the emulator camera's 3D room. */
+  async putQrCodeOnTable(content: string): Promise<void> {
+    const png = await toBuffer(content, { width: 1000, margin: 4 });
+    await this.driver.execute('mobile: injectEmulatorCameraImage', {
+      payload: png.toString('base64'),
+    });
+  }
+
+  /** On Home: opens the chat with this contact. */
+  async openChat(contact: string): Promise<void> {
+    await this.scrollToText(contact);
+    await this.tapText(contact);
+    await this.driver.$(CHAT_MENU).waitForDisplayed({ timeout: STEP_TIMEOUT });
+  }
+
+  /** In a chat: replaces the text of the message field. */
+  async typeMessage(message: string): Promise<void> {
+    await this.driver.$(MESSAGE_INPUT).setValue(message);
+  }
+
+  /** In a chat: whether Send can be tapped. */
+  async isSendEnabled(): Promise<boolean> {
+    return this.driver.$(SEND_MESSAGE).isEnabled();
+  }
+
+  async tapSend(): Promise<void> {
+    await this.tap(SEND_MESSAGE);
+  }
+
+  /** In a chat: opens the contact's menu and taps Rename or Delete. */
+  async chooseContactAction(action: 'Rename' | 'Delete'): Promise<void> {
+    await this.tap(CHAT_MENU);
+    await this.tapText(action);
+  }
+
+  /** Scrolls the screen until an element with this text shows. */
+  private async scrollToText(shown: string): Promise<void> {
+    if (await this.isShown(text(shown))) {
+      return;
+    }
+    await this.driver
+      .$(
+        'android=new UiScrollable(new UiSelector().scrollable(true))' +
+          `.scrollIntoView(new UiSelector().text("${shown}"))`,
+      )
+      .isExisting();
+    await this.driver.pause(PAGE_TRANSITION_MS);
   }
 
   private async confirmDecline(title: string): Promise<void> {

@@ -5,8 +5,8 @@ import { expect, mobileTest as test, prepareWallet } from '../fixtures/mobile-fi
  * The Settings tab and the app information it shows. Change PIN is in onboarding-pin.spec.ts.
  * Needs no backend. One wallet for the file, onboarded in beforeAll; every test starts on the
  * Settings tab and ends there. The last test relies on the developer mode the one before turns on.
- * Not covered: turning biometrics on (the emulator has no enrolled fingerprint), Send a
- * proof request (needs a DIDComm connection and AnonCreds) and Scan my QR code.
+ * Turning biometrics on is in biometrics.spec.ts. Not covered: Send a proof request (needs a DIDComm
+ * connection and AnonCreds) and Scan my QR code.
  */
 
 // Taps on "Powered by" that turn developer mode on (TOUCH_COUNT_TO_ENABLE_DEV_MODE + 1 in

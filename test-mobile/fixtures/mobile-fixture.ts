@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { test, TestInfo } from '@playwright/test';
 import { remote } from 'webdriverio';
 import { IdentityService } from '../api/identity-service';
+import { Device } from '../app/device';
 import { WalletApp } from '../app/wallet-app';
 
 const run = promisify(execFile);
@@ -19,6 +20,11 @@ export interface MobileOptions {
   pin: string;
   /** adb, for port mappings on the device. */
   adbPath: string;
+  /**
+   * The Android SDK folder on the machine the emulator runs on, for the camera moves that come with
+   * the emulator. Only the scan tests use it.
+   */
+  emulatorSdkRoot: string;
   backend: BackendOptions;
 }
 
@@ -46,6 +52,7 @@ interface WorkerFixtures {
   walletApp: WalletApp;
   identityService: IdentityService;
   installedApp: InstalledApp;
+  device: Device;
 }
 
 /**
@@ -64,6 +71,7 @@ export const mobileTest = test.extend<{ failureArtifacts: void }, MobileOptions 
     resolve(process.env.ANDROID_HOME ?? '', 'platform-tools', 'adb'),
     { option: true, scope: 'worker' },
   ],
+  emulatorSdkRoot: [process.env.ANDROID_HOME ?? '', { option: true, scope: 'worker' }],
   backend: [
     {
       identityServiceUrl: 'http://localhost:3000',
@@ -117,6 +125,13 @@ export const mobileTest = test.extend<{ failureArtifacts: void }, MobileOptions 
       } finally {
         await request.dispose();
       }
+    },
+    { scope: 'worker' },
+  ],
+
+  device: [
+    async ({ adbPath, deviceId, emulatorSdkRoot }, use) => {
+      await use(new Device(adbPath, deviceId, emulatorSdkRoot));
     },
     { scope: 'worker' },
   ],
