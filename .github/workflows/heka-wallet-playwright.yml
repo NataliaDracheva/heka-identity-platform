@@ -141,7 +141,8 @@ jobs:
 
       # Builds and starts in the background while the next steps run; "Wait for the backend" checks
       # it is up. compose-up.exit records the exit status, so a failed build fails the wait at once.
-      # Up to 3 tries: the Keycloak theme build downloads from Maven Central, which sometimes fails.
+      # Without the Keycloak login theme, whose build Maven Central rate-limits on GitHub's runners.
+      # Up to 3 tries, for the other downloads.
       - name: Start the backend (Postgres, Keycloak, identity-service)
         if: matrix.backend
         working-directory: .
@@ -151,7 +152,8 @@ jobs:
           nohup bash -c '
             for attempt in 1 2 3; do
               echo "docker compose up, try $attempt"
-              docker compose --profile keycloak up -d --build postgres keycloak heka-identity-service
+              docker compose -f docker-compose.yml -f test-mobile/ci/docker-compose.no-theme.yml \
+                --profile keycloak up -d --build postgres keycloak heka-identity-service
               status=$?
               [ "$status" = 0 ] && break
               sleep 20
