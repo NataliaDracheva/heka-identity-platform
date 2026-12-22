@@ -13,7 +13,10 @@ export const id = (key: string): string => `id=com.ariesbifold:id/${key}`;
  * An element by the text it shows. For screens and alerts without test IDs; the texts are the
  * wallet's English ones (Bifold's localization), so these lookups need the device in English.
  */
-export const text = (shown: string): string => `android=new UiSelector().text("${shown}")`;
+export const text = (shown: string): string => `android=new UiSelector().text("${escaped(shown)}")`;
+
+/** The text inside a UiSelector's quotes. UiAutomator2 takes a backslash as it is. */
+const escaped = (shown: string): string => shown.replaceAll('"', '\\"');
 
 /** An element whose text contains the part, e.g. a sentence in an alert's message. */
 export const textContaining = (part: string): string =>
@@ -155,6 +158,18 @@ export class WalletApp {
     await this.tap(text(shown), timeout);
   }
 
+  /** How many elements on the screen show this text. */
+  async textCount(shown: string): Promise<number> {
+    return (await this.driver.$$(text(shown)).getElements()).length;
+  }
+
+  /** Whether the screen shows this text, after scrolling to it if needed. */
+  async isTextOnScreen(shown: string): Promise<boolean> {
+    await this.scrollToText(shown);
+
+    return this.isShown(text(shown));
+  }
+
   /** Settings tab → Change PIN, scrolled to if the list is longer than the screen. */
   async openChangePin(): Promise<void> {
     await this.tap(id('TabSettings'));
@@ -192,12 +207,27 @@ export class WalletApp {
 
   /** Waits for the Credential Offer screen and accepts the offer; returns when it is stored. */
   async acceptCredentialOffer(timeout = OFFER_TIMEOUT): Promise<void> {
-    await this.driver.$(id('AcceptCredentialOffer')).waitForExist({ timeout });
-    // Accept is below the credential's details, which may need scrolling on a small screen.
-    const accept = (await this.isShown(id('AcceptCredentialOffer')))
-      ? id('AcceptCredentialOffer')
-      : scrolledTo('AcceptCredentialOffer');
+    await this.tapAcceptOffer(timeout);
+    await this.closeOfferConfirmation();
+  }
+
+  /** On the Credential Offer screen: Accept, without waiting for the credential. */
+  async tapAcceptOffer(timeout = OFFER_TIMEOUT): Promise<void> {
+    const accept = id('AcceptCredentialOffer');
+    // Accept is below the credential's fields: with many of them, only scrolling makes it exist.
+    await this.driver.waitUntil(
+      async () =>
+        (await this.isShown(accept)) ||
+        (await this.driver.$(scrolledTo('AcceptCredentialOffer')).isExisting()),
+      { timeout, interval: 1_000, timeoutMsg: `The wallet showed no offer in ${timeout} ms` },
+    );
+    // The screen keeps sliding after the scroll: a tap at once only stops it.
+    await this.driver.pause(PAGE_TRANSITION_MS);
     await this.tap(accept);
+  }
+
+  /** Waits for "Your credential is ready to go." and closes it with Done. */
+  async closeOfferConfirmation(): Promise<void> {
     await this.tap(id('CredentialOfferDone'), ISSUANCE_TIMEOUT);
   }
 
@@ -244,14 +274,19 @@ export class WalletApp {
    * one whose first name is this value.
    */
   async changeCredential(firstName: string): Promise<void> {
-    await this.scrollToLabel('Change credential');
-    await this.tap('~Change credential');
-    await this.waitForText('Choose a credential');
+    await this.openCredentialChoice();
     await this.tap(
       'android=new UiScrollable(new UiSelector().scrollable(true))' +
         `.scrollIntoView(new UiSelector().descriptionContains("first name, ${firstName}"))`,
     );
     await this.waitForPresentationRequest();
+  }
+
+  /** On the request screen: Change credential, which lists the matching credentials. */
+  async openCredentialChoice(): Promise<void> {
+    await this.scrollToLabel('Change credential');
+    await this.tap('~Change credential');
+    await this.waitForText('Choose a credential');
   }
 
   /** Declines the open Proof Request and confirms ("Yes, decline"). */
@@ -541,7 +576,7 @@ export class WalletApp {
     await this.driver
       .$(
         'android=new UiScrollable(new UiSelector().scrollable(true))' +
-          `.scrollIntoView(new UiSelector().text("${shown}"))`,
+          `.scrollIntoView(new UiSelector().text("${escaped(shown)}"))`,
       )
       .isExisting();
     await this.driver.pause(PAGE_TRANSITION_MS);

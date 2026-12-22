@@ -114,6 +114,8 @@ jobs:
             backend: true
           - spec: credentials
             backend: true
+          - spec: credential-texts
+            backend: true
           - spec: presentation
             backend: true
           - spec: notifications

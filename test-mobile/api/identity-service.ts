@@ -6,6 +6,8 @@ export interface CredentialType {
   id: string;
   format: 'vc+sd-jwt';
   vct: string;
+  /** The name the wallet shows; without it, or if it is empty, the wallet shows the vct. */
+  display?: { name: string }[];
 }
 
 /** A W3C VC credential type: a JWT-signed one (jwt_vc_json) or a Data Integrity one (ldp_vc). */
@@ -43,6 +45,13 @@ export const SECOND_SD_JWT: CredentialType = {
   format: 'vc+sd-jwt',
   vct: 'https://example.com/playwright-e2e-second',
 };
+
+/** An OID4VCI issuer other than the default one, e.g. to give it a name. */
+export interface NamedIssuer {
+  publicIssuerId: string;
+  /** The name the wallet shows; if it is empty, the wallet shows the issuer's host. */
+  name: string;
+}
 
 interface Did {
   id: string;
@@ -225,19 +234,23 @@ export class IdentityService {
     return (await this.post<Did>('/dids', { method: 'key' })).id;
   }
 
-  /** Makes sure the DID's OID4VCI issuer exists and offers the credential type. */
-  async ensureIssuer(did: string, type: AnyCredentialType): Promise<void> {
+  /**
+   * Makes sure the OID4VCI issuer exists and offers the credential type. An issuer or a type that
+   * exists is not updated: a new name needs a new id.
+   */
+  async ensureIssuer(publicIssuerId: string, type: AnyCredentialType, name?: string): Promise<void> {
     const supported = credentialSupported(type);
     const issuers = await this.get<Issuer[]>(
-      `/openid4vc/issuer?publicIssuerId=${encodeURIComponent(did)}`,
+      `/openid4vc/issuer?publicIssuerId=${encodeURIComponent(publicIssuerId)}`,
     );
     if (issuers.length === 0) {
       await this.post('/openid4vc/issuer', {
-        publicIssuerId: did,
+        publicIssuerId,
         credentialsSupported: [supported],
+        ...(name !== undefined && { display: [{ name }] }),
       });
     } else if (!issuers.some(issuer => issuer.credentialsSupported.some(c => c.id === type.id))) {
-      await this.put(`/openid4vc/issuer/${encodeURIComponent(did)}`, {
+      await this.put(`/openid4vc/issuer/${encodeURIComponent(publicIssuerId)}`, {
         action: 'add',
         credentialsSupported: [supported],
       });
@@ -268,17 +281,19 @@ export class IdentityService {
   /**
    * A new offer of one or more credentials, of any format the issuer supports. With
    * `txCodeLength`, the offer needs a numeric transaction code (OID4VCI `tx_code`) of that length.
+   * The issuer is the tenant's default one, or `issuer`.
    */
   async createOffer(
     credentials: OfferedCredential[],
-    options: { txCodeLength?: number } = {},
+    options: { txCodeLength?: number; issuer?: NamedIssuer } = {},
   ): Promise<CredentialOffer> {
     const did = await this.issuerDid();
+    const publicIssuerId = options.issuer?.publicIssuerId ?? did;
     for (const { type } of credentials) {
-      await this.ensureIssuer(did, type);
+      await this.ensureIssuer(publicIssuerId, type, options.issuer?.name);
     }
     const offer = await this.post<OfferResponse>('/openid4vc/issuance-session/offer', {
-      publicIssuerId: did,
+      publicIssuerId,
       credentials: credentials.map(credential => offeredCredential(did, credential)),
       ...(options.txCodeLength && {
         preAuthorizedCodeFlowConfig: {

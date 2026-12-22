@@ -18,6 +18,8 @@ import { expect, mobileTest as test, prepareWallet } from '../fixtures/mobile-fi
  */
 
 const VERIFIER_LABEL = 'Playwright E2E Verifier';
+// Every special character and some Unicode ones.
+const UNUSUAL_LABEL = `~\`!@#$%^&*()-_+=|\\[]{}:;"'<>,./? тест 测试 ♡€ ☺`;
 const PROOF_REQUEST = 'Proof request';
 const NOTIFICATION_TIMEOUT = 30_000;
 
@@ -124,6 +126,34 @@ test.describe('notifications', () => {
       await walletApp.dismissNotification({ confirm: true });
       expect(await walletApp.isShownWithin(text(NO_NOTIFICATIONS))).toBe(true);
       expect(await walletApp.isShown(textContaining('Rejected a proof request'))).toBe(true);
+    });
+  });
+
+  test('a verifier name with special and Unicode characters shows on the notification and the request', async ({
+    walletApp,
+    identityService,
+  }) => {
+    const invitation = await identityService.createDidCommInvitation(UNUSUAL_LABEL);
+    await walletApp.openLink(invitation.link);
+    const unusualConnectionId = await identityService.waitForConnection(invitation);
+    await walletApp.waitForHome();
+
+    await test.step('Home names the contact and the sender of the request', async () => {
+      expect(
+        await walletApp.isShownWithin(text(`You connected with ${UNUSUAL_LABEL}`), NOTIFICATION_TIMEOUT),
+      ).toBe(true);
+      await identityService.requestDidCommProof(unusualConnectionId, ['first_name']);
+      await expect.poll(() => walletApp.notificationCount(), { timeout: NOTIFICATION_TIMEOUT }).toBe(1);
+      // Its card is the first element with this text, its chat the second.
+      expect(await walletApp.textCount(UNUSUAL_LABEL), 'the notification and the chat').toBe(2);
+    });
+
+    await test.step('the request names the verifier', async () => {
+      await walletApp.openNotification(PROOF_REQUEST);
+      await walletApp.waitForPresentationRequest();
+      expect(await walletApp.isShown(text(UNUSUAL_LABEL))).toBe(true);
+      await walletApp.declinePresentation();
+      await walletApp.waitForHome();
     });
   });
 
