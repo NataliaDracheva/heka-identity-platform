@@ -32,6 +32,8 @@ const APP_START_TIMEOUT = 120_000;
 // The splash screen starts the wallet agent before Home appears.
 const HOME_TIMEOUT = 120_000;
 const STEP_TIMEOUT = 15_000;
+// Often the first screen opened after boot, when the CI emulator is at its slowest.
+const ENROLMENT_START_TIMEOUT = 60_000;
 // The wallet fetches the offer and the issuer's metadata before it shows the offer.
 const OFFER_TIMEOUT = 30_000;
 // The wallet requests the credential from the issuer after Accept.
@@ -515,7 +517,7 @@ export class WalletApp {
    */
   async enrollFingerprint(device: Device, screenLockPin: string, finger: number): Promise<void> {
     await device.openFingerprintEnrolment();
-    await this.driver.$(text('Re-enter your PIN')).waitForDisplayed({ timeout: STEP_TIMEOUT });
+    await this.waitPastSystemDialogs(text('Re-enter your PIN'), ENROLMENT_START_TIMEOUT);
     await device.typeAndEnter(screenLockPin);
     // The consent text is longer than the screen: its button is More until the end.
     await this.driver.$(text('Set up Pixel Imprint')).waitForDisplayed({ timeout: STEP_TIMEOUT });

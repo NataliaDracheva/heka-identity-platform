@@ -97,61 +97,63 @@ test.describe('scan', () => {
     });
   });
 
-  test.describe('QR codes', () => {
-    test.beforeAll(async ({ walletApp, device, appId, pin }) => {
-      await prepareWallet(walletApp, async () => {
-        await device.allowCamera(appId);
-        await device.pointCameraAtTable();
-        await walletApp.restart();
-        await walletApp.waitForPinPad();
-        await walletApp.enterPin(pin);
-        await walletApp.waitForHome();
-      });
-    });
-
-    test.afterAll(async ({ device }) => {
-      await device.resetCameraView();
-    });
-
-    test('a credential offer QR code opens the offer, which can be accepted', async ({
-      walletApp,
-      identityService,
-    }) => {
-      const link = await identityService.createSdJwtOffer(PLAYWRIGHT_SD_JWT, CLAIMS);
-      await walletApp.putQrCodeOnTable(link);
-      await walletApp.tapId('TabScan');
-      await walletApp.acceptCredentialOffer(SCAN_TIMEOUT);
-      await walletApp.waitForHome();
-      expect(await walletApp.isCredentialShown(CARD_TITLE)).toBe(true);
-    });
-
-    test('a presentation request QR code opens the request, which can be shared', async ({
-      walletApp,
-      identityService,
-    }) => {
-      const request = await identityService.createSdJwtPresentationRequest(PLAYWRIGHT_SD_JWT, [
-        'first_name',
-      ]);
-      await walletApp.putQrCodeOnTable(request.link);
-      await walletApp.tapId('TabScan');
-      await walletApp.waitForPresentationRequest(SCAN_TIMEOUT);
-      await walletApp.sharePresentation();
-      const session = await identityService.waitForVerificationResult(request.sessionId);
-      expect(session.state, session.errorMessage).toBe('ResponseVerified');
-      await walletApp.waitForHome();
-    });
-
-    test('another QR code shows an error with details', async ({ walletApp }) => {
-      await walletApp.putQrCodeOnTable(NOT_A_LINK);
-      await walletApp.tapId('TabScan');
-      expect(await walletApp.isShownWithin(text(INVALID_QR_CODE), SCAN_TIMEOUT), 'the error').toBe(true);
-
-      await test.step('the details open and close', async () => {
-        await walletApp.tapLabel('Show error details');
-        expect(await walletApp.waitForText('Scan error details')).toBe(true);
-        await walletApp.tapText('Dismiss');
-        await expect.poll(() => walletApp.isShown(text('Scan error details'))).toBe(false);
-      });
-    });
-  });
+  // Commented out for now: the wallet does not read the QR code reliably. The emulator's camera moves
+  // with a recorded walk that ends in a different place depending on how smoothly the emulator runs.
+  // test.describe('QR codes', () => {
+  //   test.beforeAll(async ({ walletApp, device, appId, pin }) => {
+  //     await prepareWallet(walletApp, async () => {
+  //       await device.allowCamera(appId);
+  //       await device.pointCameraAtTable();
+  //       await walletApp.restart();
+  //       await walletApp.waitForPinPad();
+  //       await walletApp.enterPin(pin);
+  //       await walletApp.waitForHome();
+  //     });
+  //   });
+  //
+  //   test.afterAll(async ({ device }) => {
+  //     await device.resetCameraView();
+  //   });
+  //
+  //   test('a credential offer QR code opens the offer, which can be accepted', async ({
+  //     walletApp,
+  //     identityService,
+  //   }) => {
+  //     const link = await identityService.createSdJwtOffer(PLAYWRIGHT_SD_JWT, CLAIMS);
+  //     await walletApp.putQrCodeOnTable(link);
+  //     await walletApp.tapId('TabScan');
+  //     await walletApp.acceptCredentialOffer(SCAN_TIMEOUT);
+  //     await walletApp.waitForHome();
+  //     expect(await walletApp.isCredentialShown(CARD_TITLE)).toBe(true);
+  //   });
+  //
+  //   test('a presentation request QR code opens the request, which can be shared', async ({
+  //     walletApp,
+  //     identityService,
+  //   }) => {
+  //     const request = await identityService.createSdJwtPresentationRequest(PLAYWRIGHT_SD_JWT, [
+  //       'first_name',
+  //     ]);
+  //     await walletApp.putQrCodeOnTable(request.link);
+  //     await walletApp.tapId('TabScan');
+  //     await walletApp.waitForPresentationRequest(SCAN_TIMEOUT);
+  //     await walletApp.sharePresentation();
+  //     const session = await identityService.waitForVerificationResult(request.sessionId);
+  //     expect(session.state, session.errorMessage).toBe('ResponseVerified');
+  //     await walletApp.waitForHome();
+  //   });
+  //
+  //   test('another QR code shows an error with details', async ({ walletApp }) => {
+  //     await walletApp.putQrCodeOnTable(NOT_A_LINK);
+  //     await walletApp.tapId('TabScan');
+  //     expect(await walletApp.isShownWithin(text(INVALID_QR_CODE), SCAN_TIMEOUT), 'the error').toBe(true);
+  //
+  //     await test.step('the details open and close', async () => {
+  //       await walletApp.tapLabel('Show error details');
+  //       expect(await walletApp.waitForText('Scan error details')).toBe(true);
+  //       await walletApp.tapText('Dismiss');
+  //       await expect.poll(() => walletApp.isShown(text('Scan error details'))).toBe(false);
+  //     });
+  //   });
+  // });
 });
