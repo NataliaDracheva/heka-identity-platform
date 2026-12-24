@@ -6,6 +6,10 @@ const run = promisify(execFile);
 const CAMERA = 'android.permission.CAMERA';
 const FINGER_TOUCH_MS = 1_000;
 const CAMERA_WALK_MS = 20_000;
+// Where the wallet gets its DIDComm messages from: its mediator (MEDIATOR_PUBLIC_DID in .env.example).
+const MEDIATOR_HOST = 'mediator.dev.paradym.id';
+const ONLINE_TIMEOUT_MS = 30_000;
+const WIFI_RESTARTS = 2;
 
 /** The Android device itself, driven through adb: what the tests need outside the wallet's screens. */
 export class Device {
@@ -22,6 +26,36 @@ export class Device {
     });
 
     return stdout.trim();
+  }
+
+  /**
+   * Makes sure the device reaches the wallet's mediator on the internet. An emulator sometimes loses
+   * its connection, also while it shows Wi-Fi as connected; restarting the Wi-Fi brings it back.
+   */
+  async ensureOnline(): Promise<void> {
+    for (let restarts = 0; !(await this.isOnlineWithin(ONLINE_TIMEOUT_MS)); restarts++) {
+      if (restarts === WIFI_RESTARTS) {
+        throw new Error(`The device cannot reach ${MEDIATOR_HOST}, also after restarting its Wi-Fi.`);
+      }
+      await this.shell('svc', 'wifi', 'disable');
+      await this.shell('svc', 'wifi', 'enable');
+    }
+  }
+
+  private async isOnlineWithin(timeout: number): Promise<boolean> {
+    const deadline = Date.now() + timeout;
+    do {
+      // A TCP connection, not a ping: GitHub's runners let no ping out.
+      const answer = await this.shell(
+        `nc -z -w 5 ${MEDIATOR_HOST} 443 < /dev/null && echo online || echo offline`,
+      ).catch(() => 'offline');
+      if (answer.endsWith('online')) {
+        return true;
+      }
+      await new Promise(done => setTimeout(done, 1_000));
+    } while (Date.now() < deadline);
+
+    return false;
   }
 
   /** Turns the screen off, which locks the phone. */
@@ -78,6 +112,8 @@ export class Device {
   async forgetCameraPermission(appId: string): Promise<void> {
     await this.shell('pm', 'revoke', appId, CAMERA);
     await this.shell('pm', 'clear-permission-flags', appId, CAMERA, 'user-set', 'user-fixed');
+    // Android's permission app can still remember the last answer, and then gives it without asking.
+    await this.shell('am', 'force-stop', 'com.google.android.permissioncontroller');
   }
 
   /**

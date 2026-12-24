@@ -31,8 +31,9 @@ test.describe('notifications', () => {
   // The proof requests the badge test leaves for the Dismiss test: both dismissed by then.
   let dismissedProofIds: string[] = [];
 
-  test.beforeAll(async ({ walletApp, identityService, pin }) => {
+  test.beforeAll(async ({ walletApp, device, identityService, pin }) => {
     await prepareWallet(walletApp, async () => {
+      await device.ensureOnline();
       await walletApp.onboard(pin);
       const invitation = await identityService.createDidCommInvitation(VERIFIER_LABEL);
       await walletApp.openLink(invitation.link);

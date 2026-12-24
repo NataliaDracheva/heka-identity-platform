@@ -22,8 +22,9 @@ test.describe('chats', () => {
 
   let connectionId: string;
 
-  test.beforeAll(async ({ walletApp, identityService, pin }) => {
+  test.beforeAll(async ({ walletApp, device, identityService, pin }) => {
     await prepareWallet(walletApp, async () => {
+      await device.ensureOnline();
       await walletApp.onboard(pin);
       const invitation = await identityService.createDidCommInvitation(CONTACT);
       await walletApp.openLink(invitation.link);

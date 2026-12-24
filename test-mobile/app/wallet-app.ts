@@ -508,7 +508,20 @@ export class WalletApp {
 
   /** Answers Android's own permission dialog. */
   async answerPermission(answer: keyof typeof PERMISSION_ANSWERS): Promise<void> {
-    await this.tap(PERMISSION_ANSWERS[answer]);
+    const button = PERMISSION_ANSWERS[answer];
+    await this.tap(button);
+    // A slow emulator can lose the tap while the dialog opens: then the dialog stays.
+    await this.driver.waitUntil(
+      async () => {
+        if (!(await this.isShown(button))) {
+          return true;
+        }
+        await this.driver.$(button).click().catch(() => undefined);
+
+        return false;
+      },
+      { timeout: STEP_TIMEOUT, interval: 2_000, timeoutMsg: `The permission dialog stayed after "${answer}"` },
+    );
   }
 
   /**
