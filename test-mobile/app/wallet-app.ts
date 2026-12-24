@@ -65,6 +65,8 @@ const PERMISSION_ANSWERS = {
   'only this time': permissionButton('allow_one_time'),
   "don't allow": permissionButton('deny'),
 };
+const MAX_PERMISSION_TAPS = 3;
+const PERMISSION_CLOSE_TIMEOUT = 5_000;
 // Time for a page or screen change to finish before the next lookup.
 const PAGE_TRANSITION_MS = 1_000;
 
@@ -524,19 +526,32 @@ export class WalletApp {
   /** Answers Android's own permission dialog. */
   async answerPermission(answer: keyof typeof PERMISSION_ANSWERS): Promise<void> {
     const button = PERMISSION_ANSWERS[answer];
-    await this.tap(button);
-    // A slow emulator can lose the tap while the dialog opens: then the dialog stays.
-    await this.driver.waitUntil(
-      async () => {
-        if (!(await this.isShown(button))) {
-          return true;
-        }
-        await this.driver.$(button).click().catch(() => undefined);
+    // A slow emulator can lose the tap while the dialog opens: then the dialog stays. It also needs
+    // a moment to close it: a second tap too early would land on the wallet.
+    for (let taps = 0; taps < MAX_PERMISSION_TAPS; taps++) {
+      await this.tap(button);
+      const closed = await this.driver
+        .$(button)
+        .waitForDisplayed({ timeout: PERMISSION_CLOSE_TIMEOUT, reverse: true })
+        .catch(() => false);
+      if (closed) {
+        return;
+      }
+    }
+    throw new Error(`The permission dialog stayed after ${MAX_PERMISSION_TAPS} taps on "${answer}"`);
+  }
 
-        return false;
-      },
-      { timeout: STEP_TIMEOUT, interval: 2_000, timeoutMsg: `The permission dialog stayed after "${answer}"` },
-    );
+  /**
+   * Taps the element with this text in any window on the screen. After Android's permission dialog,
+   * UiAutomator can keep reading the window behind the wallet's popup, where the text is missing.
+   */
+  async tapTextInAnyWindow(shown: string): Promise<void> {
+    await this.driver.updateSettings({ enableMultiWindows: true });
+    try {
+      await this.tapText(shown);
+    } finally {
+      await this.driver.updateSettings({ enableMultiWindows: false });
+    }
   }
 
   /**

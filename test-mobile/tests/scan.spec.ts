@@ -82,7 +82,7 @@ test.describe('scan', () => {
       await walletApp.answerPermission("don't allow");
 
       await test.step("Open settings opens the wallet's page in Android's settings", async () => {
-        await walletApp.tapText('Open settings');
+        await walletApp.tapTextInAnyWindow('Open settings');
         await expect
           .poll(() => walletApp.currentPackage(), { timeout: 15_000 })
           .toBe('com.android.settings');
