@@ -224,6 +224,13 @@ export class WalletApp {
   /** On the Credential Offer screen: Accept, without waiting for the credential. */
   async tapAcceptOffer(timeout = OFFER_TIMEOUT): Promise<void> {
     const accept = id('AcceptCredentialOffer');
+    // Scrolling before the screen opens swipes over Home, where a slow emulator can take the swipe
+    // for a tap on a credential card.
+    await this.driver.$(text('Credential Offer')).waitForDisplayed({
+      timeout,
+      timeoutMsg: `The wallet opened no Credential Offer screen in ${timeout} ms`,
+    });
+    await this.driver.pause(PAGE_TRANSITION_MS);
     // Accept is below the credential's fields: with many of them, only scrolling makes it exist.
     await this.driver.waitUntil(
       async () =>
