@@ -101,7 +101,15 @@ export class WalletApp {
     let pages = 0;
     // Each page renders its own Next button, so it is looked up again on every page.
     while ((await this.isShown(id('OnboardingNext'))) && pages < MAX_GREETING_PAGES) {
-      await this.driver.$(id('OnboardingNext')).click();
+      try {
+        await this.driver.$(id('OnboardingNext')).click();
+      } catch (error) {
+        // A slow emulator can still show the last page's button after the tap that left the page.
+        if (await this.isShown(id('OnboardingNext'))) {
+          throw error;
+        }
+        break;
+      }
       pages++;
       await this.driver.pause(PAGE_TRANSITION_MS);
     }
